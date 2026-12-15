@@ -52,11 +52,39 @@ export class NeDemoApp {
       skipMakerPortal: true,
       directUrl: buildCanvasAppUrlFromEnv(),
     });
+    await this.acceptConsentIfShown();
     await this.control(MENU['S-01']).waitFor({ state: 'visible', timeout: 90000 });
+  }
+
+  /**
+   * 新しい版を公開した後は、接続の許可の確認（Allow NeDemo to access your data?）が出ることがある
+   * 確認はページの上か、どれかの iframe の中に出るので、すべての frame を探す（2026-12-15 に NeDemo で確かめた）
+   * 確認が出るか、データの読み込み（ホームの「最近開いた商品」のカード）が終わるまで、最大 60 秒待つ
+   */
+  private async acceptConsentIfShown(): Promise<void> {
+    const deadline = Date.now() + 60000;
+    while (Date.now() < deadline) {
+      if (await this.clickAllowIfVisible()) return;
+      if (await this.control('最近カード').first().isVisible()) return;
+      await this.page.waitForTimeout(1000);
+    }
+  }
+
+  /** どれかの frame に許可の確認の Allow が出ていれば押す。押したら true */
+  private async clickAllowIfVisible(): Promise<boolean> {
+    for (const frame of this.page.frames()) {
+      const allow = frame.getByRole('button', { name: /^(Allow|許可)$/ });
+      if (await allow.isVisible().catch(() => false)) {
+        await allow.click();
+        return true;
+      }
+    }
+    return false;
   }
 
   /** 左のメニューから画面を開く */
   async goTo(screen: keyof typeof MENU): Promise<void> {
+    await this.clickAllowIfVisible();
     await this.control(MENU[screen]).click();
   }
 
@@ -73,6 +101,21 @@ export class NeDemoApp {
   async fillInput(name: string, value: string): Promise<void> {
     const input = this.control(name).locator('input, textarea').first();
     await fillCanvasInput(this.page, input, value);
+  }
+
+  /**
+   * 画面の上に出る通知（Notify と、Power Apps 標準のエラーの帯）
+   * 通知は再生画面の iframe の外（page 側）に出る（2026-12-15 に NeDemo で確かめた）
+   */
+  notification(text: RegExp): Locator {
+    return this.page.getByText(text);
+  }
+
+  /** エラーの通知。式の Notify（保存できなかった）と標準のエラーの帯（日本語・英語）を拾う */
+  get errorNotification(): Locator {
+    return this.page.getByText(
+      /保存できなかった|エラーが発生しました|は必須です|error occurred|is required/i
+    );
   }
 
   get productList(): ProductListScreen {

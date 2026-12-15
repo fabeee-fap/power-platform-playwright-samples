@@ -25,6 +25,14 @@ test.describe('S-04 商品 新規登録', () => {
     await expect(form.saveButton.locator('button')).toBeEnabled();
     await form.save();
 
+    // 成功かエラーのどちらかの通知が出るまで待ち、エラーが無いことを確かめる
+    // （2026-12-15：保存がデータベースに届かずエラーの帯が出ても、商品詳細には移っていた）
+    const success = app.notification(/下書きを保存した：TMP-\d{6}/);
+    // 失敗の通知（例：品番の重複）は 30 秒を超えて出ることがある（2026-12-15）
+    await expect(success.or(app.errorNotification).first()).toBeVisible({ timeout: 90000 });
+    await expect(app.errorNotification).toHaveCount(0);
+    await expect(success).toBeVisible();
+
     const detail = new ProductDetailScreen(app);
     await expect(detail.container).toBeVisible({ timeout: 30000 });
     await expect(detail.productCode).toHaveText(/／ TMP-\d{6}/);
