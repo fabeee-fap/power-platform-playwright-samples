@@ -151,6 +151,17 @@ export default defineConfig({
           : undefined,
       },
     },
+    {
+      // 商品マスタのデモアプリ（NeDemo）。npx playwright test --project=ne-product
+      name: 'ne-product',
+      testDir: path.join(getEnvironmentConfig().testDirectory, 'ne-product'),
+      testMatch: '**/*.test.ts',
+      use: {
+        storageState: process.env.MS_AUTH_EMAIL
+          ? getStorageStatePath(process.env.MS_AUTH_EMAIL!)
+          : undefined,
+      },
+    },
 
     // {
     //   // Runtime tests for the Canvas custom page embedded inside the MDA.
